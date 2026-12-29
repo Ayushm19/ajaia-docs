@@ -2,7 +2,7 @@
 
 ## Priorities
 
-1. **Never lose someone's writing.** This is what makes a document editor trustworthy, so saving, conflicts and history got the most care.
+1. **Never lose someone's writing.** This is what makes a document editor trustworthy, so saving, merging and history got the most care.
 2. **Access rules that hold on the server.** Hiding a button is not access control.
 3. **Easy to review.** One-click demo accounts, and a local run that needs no accounts or keys.
 
@@ -14,19 +14,22 @@ Browser: React + Tiptap editor
 Next.js route handlers   src/app/api/**        thin: parse input, call lib, return JSON
    |
 Business logic           src/lib/documents.ts  every access decision is in access()
+                         src/lib/live.ts       live editing and who is here
    |
 Postgres                 src/lib/db.ts         Neon when deployed, embedded PGlite locally
 ```
 
-One Next.js app holds the interface and API, so there is one thing to run and deploy. SQL is written directly; with six tables, an ORM would add more than it saves.
+One Next.js app holds the interface and API, so there is one thing to run and deploy. SQL is written directly; with eight tables, an ORM would add more than it saves.
 
 ## Key decisions
 
-**Documents are stored as Tiptap JSON, not HTML.** Formatting survives exactly. The server checks every save against the same schema the editor uses (`src/lib/extensions.ts`), so a crafted request cannot store anything the editor could not produce.
+**Documents are stored as Tiptap JSON, not HTML.** Formatting survives exactly. The server checks every edit against the same schema the editor uses (`src/lib/extensions.ts`), so a crafted request cannot store anything the editor could not produce.
 
-**Autosave with version numbers.** Each save says which version it was based on. If someone else saved first, the server answers 409 and the user chooses between loading the other version and keeping theirs as a new document. The check runs inside a row lock, so two simultaneous saves cannot both win.
+**Live editing on the database that is already there.** The editor sends small edits, not whole documents, each made on top of a numbered version. The server puts them in one order inside a row lock. If someone else was first, nothing is saved yet: the editor receives their edits, moves its own on top (`prosemirror-collab`), and sends again. Nobody has to choose between two versions, and Undo only takes back your own typing. A lost reply or a dropped connection is safe, because an edit sent twice is recognised and saved once.
 
-**History is automatic.** A snapshot is kept at most every five minutes, and always when the author changes, so one person's work cannot disappear under another's. Restoring first saves the current state, so a restore can be undone. The last 50 are kept.
+**Held requests instead of WebSockets.** Vercel functions are a poor fit for a permanent connection, and a separate realtime service would be one more account to set up. While someone else is in the document, the browser keeps a request open for up to four seconds and the server answers as soon as there is news. Alone, it checks every two seconds. The same request carries edits, cursor position and who is typing.
+
+**History is automatic.** A snapshot is kept every five minutes of editing. One is also kept when another person takes over after a pause, and before any edit that removes more than a few words, so one person's work does not disappear under another's. Two people typing together do not fill the list. Restoring first saves the current state, so a restore can be undone. The last 50 are kept.
 
 **One place for access.** `access()` loads a document together with the caller's role and is used by every operation. People without access get "not found", so they cannot learn that a document exists.
 
@@ -40,20 +43,21 @@ One Next.js app holds the interface and API, so there is one thing to run and de
 
 | Left out | Why |
 |---|---|
-| Live co-editing | Needs a merge engine such as Yjs and a WebSocket server, which Vercel functions do not suit. A half-working version is worse than clear conflict handling |
-| Comments and suggestions | Depend on stable text positions, which are best built on top of co-editing |
+| Comments and suggestions | The next natural step now that edits are shared as steps, but a feature of its own |
+| Offline editing | Edits survive a dropped connection while the page stays open. Closing it offline loses what was not sent, after a warning |
 | Invitation emails, email verification, password reset | All need an email provider. They come first before real users |
 | Images and tables | Need file storage and more editor surface. The import screen says they are not kept |
 
 ## Known shortcuts
 
-- Tables are created on first start. The first schema change should bring a migration tool.
+- Tables are created on start, and new ones are only ever added. The first change to an existing table should bring a migration tool.
+- A held request checks the database about six times a second. That suits a handful of people per document. Beyond that, Postgres notifications or a realtime service should replace the checking.
+- The last 5,000 edits per document are kept. A window left open past that has to reload, and can keep its unsent text as a new document.
 - Opening History loads the full content of up to 50 versions. Large documents would need them loaded one at a time.
-- Another person's changes appear when your window regains focus, not immediately.
 - Tests cover the server logic. The interface was checked step by step in a real browser, but there is no repeatable browser test.
 
 ## Next 2 to 4 hours
 
-1. One automated browser test for the login, edit, share and conflict path.
+1. One automated browser test for the login, share and two-person editing path.
 2. Email verification and password reset.
-3. "Bob is also here" presence, as a first step towards live co-editing.
+3. Comments on a selection.

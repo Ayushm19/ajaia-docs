@@ -51,11 +51,36 @@ const SCHEMA = [
   `CREATE INDEX ON document_versions (document_id, created_at)`,
 ];
 
-// ponytail: creates the schema on first run only; move to a migration tool at the first schema change.
+/** Added for live editing, after the first release, so these also run on databases that already exist. */
+const LIVE_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS document_steps (
+    document_id uuid NOT NULL REFERENCES documents ON DELETE CASCADE,
+    version int NOT NULL,
+    step jsonb NOT NULL,
+    user_id uuid NOT NULL REFERENCES users,
+    client text NOT NULL,
+    PRIMARY KEY (document_id, version)
+  )`,
+  `CREATE TABLE IF NOT EXISTS presence (
+    document_id uuid NOT NULL REFERENCES documents ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    client text NOT NULL,
+    caret int,
+    typing_at timestamptz,
+    seen_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (document_id, user_id, client)
+  )`,
+];
+
+// ponytail: only ever adds tables; move to a migration tool at the first change to an existing one.
 async function setup(q: Query) {
   await q("SELECT pg_advisory_xact_lock(727401)"); // concurrent cold starts
   const [{ ready }] = await q<{ ready: boolean }>("SELECT to_regclass('document_versions') IS NOT NULL AS ready");
-  if (ready) return;
+  if (!ready) await create(q);
+  for (const statement of LIVE_SCHEMA) await q(statement);
+}
+
+async function create(q: Query) {
   for (const statement of SCHEMA) await q(statement);
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);

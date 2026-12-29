@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import { EMPTY_DOC, validateContent, validateTitle } from "./content";
+import { applySteps, EMPTY_DOC, replaceAll, validateContent, validateTitle } from "./content";
 import { query, tx, type Query } from "./db";
 import { HttpError } from "./errors";
 
@@ -31,12 +31,13 @@ export type Version = { id: string; content: JSONContent; edited_at: string; edi
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SNAPSHOT_EVERY = "5 minutes";
 const KEEP_VERSIONS = 50;
+const KEEP_STEPS = 5000;
 
 /**
  * Every read and write goes through here, so this is the only place access is decided.
  * A document you cannot see is reported as missing, so its existence is not revealed.
  */
-async function access(q: Query, userId: string, id: string, need: Role, lock = false): Promise<DocumentDetail> {
+export async function access(q: Query, userId: string, id: string, need: Role, lock = false): Promise<DocumentDetail> {
   const [doc] = UUID.test(id)
     ? await q<DocumentDetail>(
         `SELECT d.id, d.title, d.content, d.version, d.updated_at, d.updated_by,
@@ -130,30 +131,48 @@ async function snapshot(q: Query, doc: DocumentDetail) {
   );
 }
 
-async function writeContent(q: Query, userId: string, id: string, content: JSONContent) {
-  const [row] = await q<{ version: number }>(
-    `UPDATE documents SET content = $2::jsonb, version = version + 1, updated_at = now(), updated_by = $3
-     WHERE id = $1 RETURNING version`,
-    [id, JSON.stringify(content), userId],
+/** Saves edits, and keeps them so that everyone else's open editor can follow along. */
+async function writeSteps(q: Query, userId: string, doc: DocumentDetail, edit: ReturnType<typeof applySteps>, client: string) {
+  const version = doc.version + edit.steps.length;
+  await q(
+    `INSERT INTO document_steps (document_id, version, step, user_id, client)
+     SELECT $1, $2::int + n, step, $4, $5 FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS t(step, n)`,
+    [doc.id, doc.version, JSON.stringify(edit.steps), userId, client],
   );
-  return row;
+  await q("DELETE FROM document_steps WHERE document_id = $1 AND version <= $2::int", [doc.id, version - KEEP_STEPS]);
+  await q("UPDATE documents SET content = $2::jsonb, version = $3, updated_at = now(), updated_by = $4 WHERE id = $1", [
+    doc.id,
+    JSON.stringify(edit.content),
+    version,
+    userId,
+  ]);
+  const carets = await q<{ client: string; caret: number }>(
+    "SELECT client, caret FROM presence WHERE document_id = $1 AND caret IS NOT NULL AND client <> $2",
+    [doc.id, client],
+  );
+  for (const { client: other, caret } of carets) {
+    const moved = edit.mapping.map(caret, -1);
+    if (moved !== caret) {
+      await q("UPDATE presence SET caret = $3 WHERE document_id = $1 AND client = $2", [doc.id, other, moved]);
+    }
+  }
 }
 
-/** `baseVersion` is the version the client last loaded. A mismatch means someone else saved first. */
-export async function saveContent(userId: string, id: string, input: unknown, baseVersion: unknown) {
-  const content = validateContent(input);
-  return tx(async (q) => {
-    const doc = await access(q, userId, id, "editor", true);
-    if (doc.version !== baseVersion) throw new HttpError(409, "Someone else saved a newer version of this document.");
-    const [{ recent }] = await q<{ recent: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM document_versions
-         WHERE document_id = $1 AND created_at > now() - interval '${SNAPSHOT_EVERY}') AS recent`,
-      [id],
-    );
-    // Always keep the previous author's last state, however recent, so nobody's work vanishes under someone else's.
-    if (!recent || doc.updated_by !== userId) await snapshot(q, doc);
-    return writeContent(q, userId, id, content);
-  });
+/** Saves edits made on top of the document's current version, first keeping a copy if the edits could cost someone work. */
+export async function editDocument(q: Query, userId: string, doc: DocumentDetail, steps: unknown, client: string) {
+  const edit = applySteps(doc.content, steps);
+  let removed = 0;
+  for (const map of edit.mapping.maps) map.forEach((from, to) => (removed += to - from));
+  const [{ recent, handover }] = await q<{ recent: boolean; handover: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM document_versions
+              WHERE document_id = $1 AND created_at > now() - interval '${SNAPSHOT_EVERY}') AS recent,
+            updated_by <> $2 AND updated_at < now() - interval '10 seconds' AS handover
+     FROM documents WHERE id = $1`,
+    [doc.id, userId],
+  );
+  // People typing together take turns many times a minute, so a new author alone is no reason for a copy.
+  if (!recent || handover || removed > 40) await snapshot(q, doc);
+  await writeSteps(q, userId, doc, edit, client);
 }
 
 export async function listVersions(userId: string, id: string) {
@@ -184,7 +203,8 @@ export const restoreVersion = (userId: string, id: string, versionId: unknown) =
         : [];
     if (!version) throw new HttpError(404, "That version no longer exists.");
     await snapshot(q, doc); // so a restore can itself be undone
-    return { ...(await writeContent(q, userId, id, version.content)), content: version.content };
+    await writeSteps(q, userId, doc, applySteps(doc.content, [replaceAll(doc.content, version.content)]), "");
+    return {};
   });
 
 export async function listShares(userId: string, id: string) {

@@ -1,6 +1,6 @@
 # Ajaia Docs
 
-A lightweight collaborative document editor: rich text, file import, sharing with view or edit access, version history, and Markdown export.
+A lightweight collaborative document editor: rich text, live editing with other people, file import, sharing with view or edit access, version history, and Markdown export.
 
 **Live app:** https://ajaia-docs-ruddy-mu.vercel.app
 
@@ -15,9 +15,9 @@ The login page has one-click buttons for three demo accounts. All use the passwo
 | `carol@demo.test` | Can only view it |
 
 1. Log in as Alice, open the welcome document and press **Share**.
-2. In a private window, log in as Bob. The document is under **Shared with me**. Edit it.
-3. Return to Alice's window. Her copy updates when the window gets focus.
-4. Type in one window, then within half a second type in the other. The second save is refused with a choice instead of overwriting the first.
+2. In a private window, log in as Bob and open the document under **Shared with me**. Put the two windows side by side.
+3. Type as Bob. Alice sees the words appear, with Bob's name at his cursor and "Bob is typing" at the top.
+4. Type in both at once. Both texts are kept, and Undo only takes back your own.
 5. Open **History** to preview and restore an earlier version.
 
 You can also create your own account with an email and password, or continue with Google. The demo accounts are shared by everyone, so their documents may have been changed by other visitors.
@@ -36,7 +36,7 @@ Open http://localhost:3000. The first login takes a few seconds while the local 
 To use a real Postgres database or Google sign-in, copy `.env.example` to `.env.local` and fill it in. Tables and demo data are created on first use.
 
 ```bash
-npm test           # access rules, conflicts, history, login, import and export
+npm test           # access rules, two people typing at once, history, login, import and export
 npm run typecheck
 npm run build
 ```
@@ -55,7 +55,8 @@ Files can be up to 4 MB. Other types are refused with a message.
 
 ## Known limits
 
-- No live co-editing. Two people can work on one document, but not see each other type.
+- Live editing is built for a handful of people in a document, not hundreds.
+- A window that is hidden or minimised stops following and catches up when you return to it.
 - You can only share with someone who already has an account. No invitation emails are sent.
 - Email addresses are not verified and there is no password reset.
 - Google sign-in will not attach to an existing password account with the same email.

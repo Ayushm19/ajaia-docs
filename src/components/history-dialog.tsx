@@ -1,6 +1,5 @@
 "use client";
 
-import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { api, messageOf } from "@/lib/api";
@@ -11,7 +10,7 @@ import { Avatar } from "./person";
 
 type Props = {
   id: string;
-  onRestored: (state: { version: number; content: JSONContent }) => void;
+  onRestored: () => Promise<void>;
   onClose: () => void;
 };
 
@@ -83,7 +82,12 @@ export function HistoryDialog({ id, onRestored, onClose }: Props) {
             <button
               className="primary"
               disabled={busy}
-              onClick={() => run(async () => onRestored(await api("POST", path, { restore: selected.id })))}
+              onClick={() =>
+                run(async () => {
+                  await api("POST", path, { restore: selected.id });
+                  await onRestored();
+                })
+              }
             >
               Restore this version
             </button>

@@ -1,7 +1,9 @@
 import { beforeAll, expect, test } from "vitest";
 import { logIn, logInWithGoogle, signUp } from "@/lib/auth";
 import { DEMO_PASSWORD } from "@/lib/demo";
+import { replaceAll } from "@/lib/content";
 import * as docs from "@/lib/documents";
+import { sync } from "@/lib/live";
 
 const text = (value: string) => ({
   type: "doc",
@@ -9,6 +11,12 @@ const text = (value: string) => ({
 });
 const status = (code: number) => expect.objectContaining({ status: code });
 const account = (name: string) => signUp({ name, email: `${name}@example.com`, password: "long enough" });
+
+/** Replaces the whole text, as an editor that last saw `version` would. */
+async function save(user: string, doc: string, value: string, version: number) {
+  const { content } = await docs.getDocument(user, doc);
+  return sync(user, doc, { client: "test-client", version, steps: [replaceAll(content, text(value))] });
+}
 
 let owner: string, editor: string, viewer: string, stranger: string, id: string;
 
@@ -37,7 +45,9 @@ test("each person sees the document with the right role", async () => {
 test("a stranger cannot tell that the document exists", async () => {
   for (const attempt of [
     () => docs.getDocument(stranger, id),
-    () => docs.saveContent(stranger, id, text("x"), 1),
+    () => sync(stranger, id, { client: "test-client", version: 1 }),
+    () => sync(stranger, id, { client: "test-client", version: 1, steps: [replaceAll(text("first"), text("x"))] }),
+    () => sync(stranger, id, { client: "test-client", leave: true }),
     () => docs.renameDocument(stranger, id, "x"),
     () => docs.deleteDocument(stranger, id),
     () => docs.listShares(stranger, id),
@@ -51,7 +61,7 @@ test("a stranger cannot tell that the document exists", async () => {
 test("a viewer can only read", async () => {
   const { version } = await docs.getDocument(viewer, id);
   for (const attempt of [
-    () => docs.saveContent(viewer, id, text("x"), version),
+    () => save(viewer, id, "x", version),
     () => docs.renameDocument(viewer, id, "x"),
     () => docs.listVersions(viewer, id),
     () => docs.saveVersion(viewer, id),
@@ -73,28 +83,12 @@ test("an editor can edit but not share, unshare or delete", async () => {
   }
 });
 
-test("a save based on an old version is refused instead of overwriting", async () => {
-  const { version } = await docs.getDocument(owner, id);
-  await docs.saveContent(editor, id, text("editor was first"), version);
-  await expect(docs.saveContent(owner, id, text("owner was second"), version)).rejects.toEqual(status(409));
-  expect((await docs.getDocument(owner, id)).content).toEqual(text("editor was first"));
-});
-
-test("two simultaneous saves cannot both win", async () => {
-  const { version } = await docs.getDocument(owner, id);
-  const results = await Promise.allSettled([
-    docs.saveContent(owner, id, text("a"), version),
-    docs.saveContent(editor, id, text("b"), version),
-  ]);
-  expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
-});
-
 test("a version can be restored, and the restore undone", async () => {
   const { id: doc } = await docs.createDocument(owner, "History", text("old"));
   await docs.saveVersion(owner, doc);
-  await docs.saveContent(owner, doc, text("new"), 1);
+  await save(owner, doc, "new", 1);
   const [old] = await docs.listVersions(owner, doc);
-  expect((await docs.restoreVersion(owner, doc, old.id)).content).toEqual(text("old"));
+  await docs.restoreVersion(owner, doc, old.id);
   expect((await docs.getDocument(owner, doc)).content).toEqual(text("old"));
   expect((await docs.listVersions(owner, doc))[0].content).toEqual(text("new"));
   // a version id from another document must not work
@@ -102,14 +96,12 @@ test("a version can be restored, and the restore undone", async () => {
 });
 
 test("one person's work stays in history when another overwrites it moments later", async () => {
+  const work = "The owner wrote this whole sentence just a moment ago.";
   const { id: doc } = await docs.createDocument(owner, "Handover", text("draft"));
   await docs.shareDocument(owner, doc, "editor@example.com", "editor");
-  await docs.saveContent(owner, doc, text("owner's work"), 1);
-  await docs.saveContent(editor, doc, text("replaced"), 2);
-  expect((await docs.listVersions(owner, doc))[0]).toMatchObject({
-    content: text("owner's work"),
-    edited_by_name: "owner",
-  });
+  await save(owner, doc, work, 1);
+  await save(editor, doc, "replaced", 2);
+  expect((await docs.listVersions(owner, doc))[0]).toMatchObject({ content: text(work), edited_by_name: "owner" });
 });
 
 test("access can be changed and removed", async () => {

@@ -25,14 +25,14 @@ Password for all three: `demo-pass-2026`. The login page also has one-click butt
 - Import `.docx`, `.md` and `.txt` as new documents, by button or by dropping the file
 - Share by email with view or edit access, change it, or remove it
 - Separate "My documents" and "Shared with me" lists
-- Warning instead of overwriting when two people save at once
+- Live editing: other people's words appear as they type, with their name at their cursor and "is typing" at the top
+- Two people typing at once both keep their text, even through a dropped connection
 - Version history with preview and restore
 - Export to Markdown
 - Email and password signup, and Google sign-in
 
 ## Incomplete or left out
 
-- No live co-editing; other people's changes appear when you return to the window
 - No email verification, password reset or invitation emails
 - Images and tables are not kept on import
 - No repeatable browser test
