@@ -4,11 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, messageOf } from "@/lib/api";
 import { DEMO_PASSWORD, DEMO_USERS } from "@/lib/demo";
-import { DemoSheet } from "./demo-sheet";
-import { ArrowIcon, EyeIcon, EyeOffIcon, GoogleIcon } from "./icons";
+import { EyeIcon, EyeOffIcon, GoogleIcon } from "./icons";
+import { LoginStage } from "./login-stage";
 import { Avatar, Brand } from "./person";
-import BlurText from "./react-bits/BlurText";
-import GradientWaves from "./react-bits/GradientWaves";
 
 export function LoginForm({ google, initialError }: { google: boolean; initialError: string }) {
   const router = useRouter();
@@ -37,87 +35,12 @@ export function LoginForm({ google, initialError }: { google: boolean; initialEr
 
   return (
     <main className="login">
-      <GradientWaves
-        className="login-dunes"
-        backgroundColor="#080b1c"
-        horizonColor="#16277d"
-        waveColor="#2450f0"
-        crestColor="#dfe7ff"
-        brightness={1.35}
-        speed={0.35}
-        dpr={1}
-      />
-      <div className="login-story">
-        <div className="login-top">
-          <Brand />
-          <a href="/privacy">Privacy</a>
-        </div>
-        <div className="headline" aria-hidden="true">
-          <BlurText text="Write it together." delay={70} distance={24} blur={6} />
-          <span className="marked">
-            <BlurText text="Lose nothing." delay={110} distance={24} blur={6} />
-          </span>
-        </div>
-        <DemoSheet />
-      </div>
-
-      <div className="login-panel">
+      <div className="login-side">
+        <Brand />
         <div className="login-body">
           <h1>{signup ? "Create your account" : "Welcome back"}</h1>
-          <p className="login-sub">
-            {signup ? "Your writing is saved as you type." : "Log in to pick up where you left off."}
-          </p>
-
-          {google && (
-            <>
-              <a className="button wide" href="/api/auth/google">
-                <GoogleIcon /> Continue with Google
-              </a>
-              <p className="or">or use your email</p>
-            </>
-          )}
-
-          <form onSubmit={submit}>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="fields">
-              {signup && (
-                <label>
-                  Name
-                  <input name="name" autoComplete="name" maxLength={80} required />
-                </label>
-              )}
-              <label>
-                Email
-                <input name="email" type="email" autoComplete="email" required />
-              </label>
-              <div className="password">
-                <label>
-                  {signup ? "Password, at least 8 characters" : "Password"}
-                  <input
-                    name="password"
-                    type={reveal ? "text" : "password"}
-                    autoComplete={signup ? "new-password" : "current-password"}
-                    minLength={signup ? 8 : undefined}
-                    required
-                  />
-                </label>
-                <button type="button" aria-label="Show password" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>
-                  {reveal ? <EyeOffIcon /> : <EyeIcon />}
-                </button>
-              </div>
-            </div>
-            <button className="primary wide go" disabled={!!busy}>
-              {busy === "form" ? "One moment…" : signup ? "Create account" : "Log in"}
-              <ArrowIcon />
-            </button>
-          </form>
-
-          <p className="switch">
-            {signup ? "Already have an account?" : "New to Ajaia Docs?"}{" "}
+          <p className="login-switch">
+            {signup ? "Already have an account?" : "New here?"}{" "}
             <button
               className="link"
               onClick={() => {
@@ -128,28 +51,79 @@ export function LoginForm({ google, initialError }: { google: boolean; initialEr
               {signup ? "Log in" : "Create an account"}
             </button>
           </p>
-        </div>
 
-        <section className="demo" aria-labelledby="demo-title">
-          <h2 id="demo-title">Just reviewing? Go straight in as</h2>
-          <ul>
-            {DEMO_USERS.map((user) => (
-              <li key={user.email}>
-                <button
-                  disabled={!!busy}
-                  onClick={() => enter(user.email, "/auth/login", { email: user.email, password: DEMO_PASSWORD })}
-                >
-                  <Avatar name={user.name} size={32} />
-                  <span>
-                    <strong>{user.name.split(" ")[0]}</strong>
-                    {busy === user.email ? "Opening…" : user.hint}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+          {google && (
+            <>
+              <a className="button wide" href="/api/auth/google">
+                <GoogleIcon /> Continue with Google
+              </a>
+              <p className="or">or</p>
+            </>
+          )}
+
+          <form onSubmit={submit}>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {signup && (
+              <label>
+                Name
+                <input name="name" autoComplete="name" maxLength={80} required />
+              </label>
+            )}
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="email" required />
+            </label>
+            <div className="password">
+              <label>
+                <span>Password {signup && <small>At least 8 characters</small>}</span>
+                <input
+                  name="password"
+                  type={reveal ? "text" : "password"}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  minLength={signup ? 8 : undefined}
+                  required
+                />
+              </label>
+              <button type="button" aria-label="Show password" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>
+                {reveal ? <EyeOffIcon /> : <EyeIcon />}
+              </button>
+            </div>
+            <button className="primary wide" disabled={!!busy}>
+              {busy === "form" ? "One moment…" : signup ? "Create account" : "Log in"}
+            </button>
+          </form>
+
+          {!signup && (
+            <section className="demo" aria-labelledby="demo-title">
+              <h2 id="demo-title">Or try a demo account</h2>
+              <ul>
+                {DEMO_USERS.map((user) => (
+                  <li key={user.email}>
+                    <button
+                      disabled={!!busy}
+                      onClick={() => enter(user.email, "/auth/login", { email: user.email, password: DEMO_PASSWORD })}
+                    >
+                      <Avatar name={user.name} size={26} />
+                      <span>
+                        {user.name.split(" ")[0]}
+                        <small>{busy === user.email ? "Opening…" : user.hint}</small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        <a className="login-privacy" href="/privacy">
+          Privacy
+        </a>
       </div>
+      <LoginStage />
     </main>
   );
 }

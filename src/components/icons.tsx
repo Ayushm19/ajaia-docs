@@ -24,7 +24,8 @@ export const NumbersIcon = icon(
 );
 export const UndoIcon = icon(<path d="M7 4.5 3.5 8 7 11.5M3.8 8h7.7a4 4 0 0 1 0 8H8" />);
 export const RedoIcon = icon(<path d="M13 4.5 16.5 8 13 11.5M16.2 8H8.5a4 4 0 0 0 0 8H12" />);
-export const ArrowIcon = icon(<path d="M4 10h12M11 5l5 5-5 5" />);
+export const PauseIcon = icon(<path d="M7 5v10M13 5v10" strokeWidth="2" />);
+export const PlayIcon = icon(<path d="M7 4.8v10.4l8-5.2z" fill="currentColor" />);
 export const EyeIcon = icon(<><path d="M2 10s2.9-5.2 8-5.2S18 10 18 10s-2.9 5.2-8 5.2S2 10 2 10Z" /><circle cx="10" cy="10" r="2.4" /></>);
 export const EyeOffIcon = icon(<><path d="M2 10s2.9-5.2 8-5.2S18 10 18 10s-2.9 5.2-8 5.2S2 10 2 10Z" /><circle cx="10" cy="10" r="2.4" /><path d="M3.5 16.5l13-13" /></>);
 

@@ -1,5 +1,5 @@
-/** Everyone writes in their own pen: the same name always gets the same colour. White text passes AA on all of them. */
-const PENS = ["#1740c7", "#b3401a", "#0d7355", "#8a2a7c", "#0b6b85", "#8a5a00"];
+/** Everyone writes in their own pen: the same name always gets the same colour. Dark text passes AA on all of them. */
+const PENS = ["#7cc0f5", "#ff8f6b", "#c9dd4f", "#ffc93d", "#4fc3a1", "#f7a1c4"];
 
 export function penOf(name: string) {
   let hash = 0;
