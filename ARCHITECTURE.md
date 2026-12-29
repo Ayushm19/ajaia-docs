@@ -32,6 +32,8 @@ One Next.js app holds the interface and API, so there is one thing to run and de
 
 **The same SQL locally and live.** Locally the app uses PGlite, which is Postgres compiled to run inside Node. Reviewers need no database, and there is no second SQL dialect to maintain.
 
+**The interface explains access at a glance.** Documents appear as pages showing their own first lines. Each person has a fixed colour, and shared pages carry their owner's. Animated parts come from React Bits, copied into the project, and are used only where they do a job, such as the folder that opens to show which file types it accepts. Reduced-motion settings are respected.
+
 **Login is small but real.** Passwords are hashed with scrypt, only a hash of each session token is stored, and repeated wrong passwords are slowed down. Google sign-in uses the authorization code flow with state and PKCE. It refuses to attach to an existing password account, because emails are not verified and linking could hand an account to the wrong person.
 
 ## Left out on purpose
@@ -48,7 +50,7 @@ One Next.js app holds the interface and API, so there is one thing to run and de
 - Tables are created on first start. The first schema change should bring a migration tool.
 - Opening History loads the full content of up to 50 versions. Large documents would need them loaded one at a time.
 - Another person's changes appear when your window regains focus, not immediately.
-- Tests cover the server logic. The interface was checked by hand in a browser; there is no automated browser test.
+- Tests cover the server logic. The interface was checked step by step in a real browser, but there is no repeatable browser test.
 
 ## Next 2 to 4 hours
 

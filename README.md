@@ -20,7 +20,7 @@ The login page has one-click buttons for three demo accounts. All use the passwo
 4. Type in one window, then within half a second type in the other. The second save is refused with a choice instead of overwriting the first.
 5. Open **History** to preview and restore an earlier version.
 
-You can also create your own account with an email and password. The demo accounts are shared by everyone, so their documents may have been changed by other visitors.
+You can also create your own account with an email and password, or continue with Google. The demo accounts are shared by everyone, so their documents may have been changed by other visitors.
 
 ## Run it locally
 
@@ -43,7 +43,7 @@ npm run build
 
 ## File import
 
-**Import a file** on the home page turns a file into a new document you own.
+**Import a file** on the home page, or dropping a file anywhere on it, creates a new document you own.
 
 | Type | What is kept |
 |---|---|
@@ -59,5 +59,9 @@ Files can be up to 4 MB. Other types are refused with a message.
 - You can only share with someone who already has an account. No invitation emails are sent.
 - Email addresses are not verified and there is no password reset.
 - Google sign-in will not attach to an existing password account with the same email.
+
+## Credits
+
+The dotted background, folder, access switch, save status, tooltips and headline animation are [React Bits](https://reactbits.dev) components by David Haz, used under the licence in `src/components/react-bits/LICENSE.md`.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the reasoning and [AI_WORKFLOW.md](AI_WORKFLOW.md) for how AI was used.

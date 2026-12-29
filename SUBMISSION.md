@@ -22,19 +22,19 @@ Password for all three: `demo-pass-2026`. The login page also has one-click butt
 
 - Create, rename, edit, autosave, reopen and delete documents
 - Bold, italic, underline, three heading levels, bulleted and numbered lists, undo and redo
-- Import `.docx`, `.md` and `.txt` as new documents
+- Import `.docx`, `.md` and `.txt` as new documents, by button or by dropping the file
 - Share by email with view or edit access, change it, or remove it
 - Separate "My documents" and "Shared with me" lists
 - Warning instead of overwriting when two people save at once
 - Version history with preview and restore
 - Export to Markdown
-- Email and password signup
+- Email and password signup, and Google sign-in
 
 ## Incomplete or left out
 
 - No live co-editing; other people's changes appear when you return to the window
 - No email verification, password reset or invitation emails
 - Images and tables are not kept on import
-- No automated browser test
+- No repeatable browser test
 
 What I would build next is at the end of `ARCHITECTURE.md`.

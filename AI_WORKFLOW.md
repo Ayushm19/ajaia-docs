@@ -13,6 +13,7 @@ I had it read the brief and propose a stack and scope before writing any code. T
 | Stack | Next.js, with Express or FastAPI as alternatives | Next.js |
 | Database | Neon Postgres | Neon Postgres |
 | Login | Three seeded demo users only | **Changed:** real email and password signup plus Google sign-in, with demo users kept for reviewers |
+| Interface | A plain, functional design | **Rejected as too basic.** I asked for a redesign using React Bits, with my earlier projects as a guide to the standard, not the look |
 | Extras | View and edit roles as the one recommended extra | **Expanded:** roles, Markdown export and version history |
 
 ## Where it saved the most time
@@ -25,6 +26,8 @@ I had it read the brief and propose a stack and scope before writing any code. T
 
 - **History could lose work.** Snapshots were limited to one every five minutes. In a two-user test, Bob overwrote Alice's text inside that window and her version was not kept. A change of author now always creates a snapshot, and a test covers it.
 - **Code blocks grew.** Every Markdown import added a blank line to code blocks. A round-trip test caught it.
+- **A hold-to-delete button** looked good but ignored a screen reader's click. It was replaced with a normal button in a confirmation dialog.
+- **The redesign's first pass had faults** found by looking at it: a word count stuck at 0, two demo people with the same colour, faint status text, and buttons wrapping on phones.
 - **A type error** in the API client was stopped by the production build.
 
 One suspected bug was not one: a heading came out at the wrong level because the automated test pressed a key faster than a person could. It was traced with logging before deciding, rather than "fixed" on a guess.
@@ -33,6 +36,7 @@ One suspected bug was not one: a heading came out at the wrong level because the
 
 - 19 automated tests against a real Postgres engine, with no mocked database.
 - Type check and production build before publishing.
-- By hand in a browser: formatting, reload, sharing, conflicts, restore, import, leaving mid-save, and a phone-sized screen.
+- In a real browser, with Claude Code operating it: formatting, reload, sharing, conflicts, restore, import, delete, leaving mid-save, and screens from 320 to 1440 pixels wide.
+- On the live site: the main flow as all three demo users, and a real Google sign-in.
 - Direct API requests as each demo user and while logged out, to confirm the server refuses what the interface hides.
 - A scan for secrets before the code was made public.
