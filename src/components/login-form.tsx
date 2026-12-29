@@ -81,6 +81,8 @@ export function LoginForm({ google, initialError }: { google: boolean; initialEr
           >
             {signup ? "Log in" : "Create an account"}
           </button>
+          {" · "}
+          <a href="/privacy">Privacy</a>
         </p>
       </section>
       <section className="demo">
