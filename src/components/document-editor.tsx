@@ -1,7 +1,7 @@
 "use client";
 
 import type { JSONContent } from "@tiptap/core";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -9,17 +9,33 @@ import { api, ApiError, messageOf } from "@/lib/api";
 import type { DocumentDetail } from "@/lib/documents";
 import { extensions } from "@/lib/extensions";
 import { HistoryDialog } from "./history-dialog";
+import { BackIcon, ExportIcon, HistoryIcon, ShareIcon } from "./icons";
+import { Avatar } from "./person";
+import StatusMark, { type StatusMarkStatus } from "./react-bits/StatusMark";
 import { ShareDialog } from "./share-dialog";
 import { Toolbar } from "./toolbar";
 
 type Status = "saved" | "saving" | "retrying" | "conflict" | "blocked";
-const STATUS_TEXT: Record<Status, string> = {
-  saved: "All changes saved",
-  saving: "Saving…",
-  retrying: "Not saved. Retrying…",
-  conflict: "Not saved",
-  blocked: "Not saved",
+const STATUS: Record<Status, [mark: StatusMarkStatus, label: string]> = {
+  saved: ["done", "Saved"],
+  saving: ["running", "Saving"],
+  retrying: ["running", "Not saved, retrying"],
+  conflict: ["failed", "Not saved"],
+  blocked: ["failed", "Not saved"],
 };
+
+function WordCount({ editor }: { editor: Editor }) {
+  // ponytail: counts the whole text on each change; debounce if very long documents feel slow
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.getText({ blockSeparator: "\n" }).match(/\S+/g)?.length ?? 0,
+  });
+  return (
+    <p className="word-count">
+      {words} {words === 1 ? "word" : "words"}
+    </p>
+  );
+}
 
 export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
   const router = useRouter();
@@ -166,7 +182,7 @@ export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
     <>
       <header className="topbar">
         <Link
-          className="button"
+          className="button quiet back"
           href="/"
           onClick={async (event) => {
             if (!save.dirty && !save.running) return;
@@ -174,7 +190,7 @@ export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
             if (await flush()) router.push("/");
           }}
         >
-          ← Documents
+          <BackIcon /> <span className="label">Documents</span>
         </Link>
         <input
           className="title"
@@ -187,21 +203,34 @@ export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         {canEdit && (
-          <span className={`status ${status}`} role="status">
-            {STATUS_TEXT[status]}
-          </span>
+          <StatusMark
+            className="save-status"
+            status={STATUS[status][0]}
+            label={STATUS[status][1]}
+            size={18}
+            color="#555b78"
+            doneColor="#0d7355"
+            errorColor="#c4273b"
+            strike={false}
+          />
         )}
         <span className="spacer" />
         {doc.role !== "owner" && (
           <span className="who">
-            Owned by {doc.owner_name} <em className="badge">{canEdit ? "Can edit" : "View only"}</em>
+            <Avatar name={doc.owner_name} /> <span className="label">{doc.owner_name}’s document</span> <em className="badge">{canEdit ? "Can edit" : "View only"}</em>
           </span>
         )}
-        {canEdit && <button onClick={async () => (await flush()) && setDialog("history")}>History</button>}
-        <button onClick={exportMarkdown}>Export .md</button>
+        {canEdit && (
+          <button className="quiet" onClick={async () => (await flush()) && setDialog("history")}>
+            <HistoryIcon /> <span className="label">History</span>
+          </button>
+        )}
+        <button className="quiet" onClick={exportMarkdown} title="Download as Markdown">
+          <ExportIcon /> <span className="label">Export</span>
+        </button>
         {doc.role === "owner" && (
           <button className="primary" onClick={() => setDialog("share")}>
-            Share
+            <ShareIcon /> Share
           </button>
         )}
       </header>
@@ -217,6 +246,7 @@ export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
       )}
       <main className="page">
         <EditorContent editor={editor} />
+        {editor && <WordCount editor={editor} />}
       </main>
       {dialog === "share" && <ShareDialog id={doc.id} onClose={() => setDialog(undefined)} />}
       {dialog === "history" && (

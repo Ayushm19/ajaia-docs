@@ -28,6 +28,10 @@ test("each person sees the document with the right role", async () => {
     ["Plan", "viewer", "owner"],
   ]);
   expect(await docs.listDocuments(stranger)).toEqual([]);
+  // thumbnails show the first lines, in the right style
+  const [welcome] = await docs.listDocuments((await logIn({ email: "bob@demo.test", password: DEMO_PASSWORD }, "ip0")).id);
+  expect(welcome.excerpt[0]).toEqual({ kind: "heading", text: "Welcome to Ajaia Docs" });
+  expect(welcome.excerpt.at(-1)).toMatchObject({ kind: "number" });
 });
 
 test("a stranger cannot tell that the document exists", async () => {

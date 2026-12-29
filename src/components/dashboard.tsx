@@ -1,27 +1,23 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import type { DocumentSummary } from "@/lib/documents";
-import { MAX_UPLOAD_BYTES, UPLOAD_ACCEPT } from "@/lib/upload-limits";
-
-function ago(date: string) {
-  const minutes = Math.round((Date.now() - new Date(date).getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 1440) return `${Math.round(minutes / 60)} h ago`;
-  return new Date(date).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
-}
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
+import { DocumentCard } from "./document-card";
+import { PlusIcon } from "./icons";
+import { ImportFolder } from "./import-folder";
+import { Modal } from "./modal";
+import { Avatar, Brand } from "./person";
 
 type Props = { user: { name: string; email: string }; documents: DocumentSummary[] };
 
 export function Dashboard({ user, documents }: Props) {
   const router = useRouter();
-  const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<DocumentSummary>();
 
   async function run(label: string, action: () => Promise<void>) {
     setBusy(label);
@@ -45,8 +41,7 @@ export function Dashboard({ user, documents }: Props) {
     });
   const remove = (doc: DocumentSummary) =>
     run("delete", async () => {
-      if (!confirm(`Delete “${doc.title}” for everyone? This can’t be undone.`)) return;
-      await api("DELETE", `/documents/${doc.id}`);
+      await api("DELETE", `/documents/${doc.id}`).finally(() => setDeleting(undefined));
       router.refresh();
     });
   const logout = () =>
@@ -61,38 +56,26 @@ export function Dashboard({ user, documents }: Props) {
 
   return (
     <>
-      <header className="topbar">
-        <span className="brand">Ajaia Docs</span>
+      <header className="topbar home">
+        <Brand />
         <span className="spacer" />
-        <span className="who" title={user.email}>
+        <Avatar name={user.name} />
+        <span className="who label" title={user.email}>
           {user.name}
         </span>
-        <button onClick={logout}>Log out</button>
+        <button className="quiet" onClick={logout}>
+          Log out
+        </button>
       </header>
       <main className="dashboard">
-        <div className="actions">
-          <button className="primary" onClick={create} disabled={!!busy}>
-            New document
-          </button>
-          <button onClick={() => fileInput.current?.click()} disabled={!!busy}>
-            {busy === "import" ? "Importing…" : "Import a file"}
-          </button>
-          <p>
-            Imports .docx, .md or .txt files up to 4 MB as a new document. Images are left out and tables become plain
-            text.
-          </p>
-          <input
-            ref={fileInput}
-            type="file"
-            accept={UPLOAD_ACCEPT}
-            aria-label="File to import"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) importFile(file);
-            }}
-          />
+        <div className="desk-top">
+          <div>
+            <h1>Documents</h1>
+            <button className="primary large" onClick={create} disabled={!!busy}>
+              <PlusIcon /> {busy === "create" ? "Creating…" : "New document"}
+            </button>
+          </div>
+          <ImportFolder busy={busy === "import"} onFile={importFile} />
         </div>
         {error && (
           <p className="error" role="alert">
@@ -101,46 +84,46 @@ export function Dashboard({ user, documents }: Props) {
         )}
 
         <section>
-          <h2>My documents</h2>
-          {owned.length === 0 && <p className="empty">Nothing here yet. Create a document or import a file.</p>}
-          <ul className="doclist">
+          <h2>
+            My documents <span className="count">{owned.length}</span>
+          </h2>
+          {owned.length === 0 && <p className="empty">Nothing here yet. Start a new document or import a file.</p>}
+          <ul className="cards">
             {owned.map((doc) => (
-              <li key={doc.id}>
-                <Link href={`/d/${doc.id}`}>
-                  <strong>{doc.title}</strong>
-                  <span>
-                    {doc.share_count
-                      ? `Shared with ${doc.share_count} ${doc.share_count === 1 ? "person" : "people"}`
-                      : "Private"}
-                  </span>
-                  <time suppressHydrationWarning>{ago(doc.updated_at)}</time>
-                </Link>
-                <button className="quiet" onClick={() => remove(doc)} disabled={!!busy} aria-label={`Delete ${doc.title}`}>
-                  Delete
-                </button>
-              </li>
+              <DocumentCard key={doc.id} doc={doc} onDelete={() => setDeleting(doc)} />
             ))}
           </ul>
         </section>
 
         <section>
-          <h2>Shared with me</h2>
-          {shared.length === 0 && <p className="empty">Documents other people share with you appear here.</p>}
-          <ul className="doclist shared">
+          <h2>
+            Shared with me <span className="count">{shared.length}</span>
+          </h2>
+          {shared.length === 0 && <p className="empty">When someone shares a document with you, it appears here.</p>}
+          <ul className="cards">
             {shared.map((doc) => (
-              <li key={doc.id}>
-                <Link href={`/d/${doc.id}`}>
-                  <strong>{doc.title}</strong>
-                  <span>
-                    Owned by {doc.owner_name} <em className="badge">{doc.role === "editor" ? "Can edit" : "View only"}</em>
-                  </span>
-                  <time suppressHydrationWarning>{ago(doc.updated_at)}</time>
-                </Link>
-              </li>
+              <DocumentCard key={doc.id} doc={doc} />
             ))}
           </ul>
         </section>
       </main>
+
+      {deleting && (
+        <Modal title={`Delete “${deleting.title}”?`} onClose={() => setDeleting(undefined)}>
+          <p>
+            {deleting.share_count
+              ? `You and ${deleting.share_count} other ${deleting.share_count === 1 ? "person" : "people"} will lose it, along with every saved version.`
+              : "The document and every saved version will be gone."}{" "}
+            This can’t be undone.
+          </p>
+          <div className="modal-actions">
+            <button className="danger" disabled={!!busy} onClick={() => remove(deleting)}>
+              {busy === "delete" ? "Deleting…" : "Delete document"}
+            </button>
+            <button onClick={() => setDeleting(undefined)}>Keep it</button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

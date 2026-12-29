@@ -1,6 +1,9 @@
 "use client";
 
 import { useEditorState, type Editor } from "@tiptap/react";
+import type { ReactNode } from "react";
+import { BulletsIcon, NumbersIcon, RedoIcon, UndoIcon } from "./icons";
+import WarmTooltip, { WarmTooltipGroup } from "./react-bits/WarmTooltip";
 
 export function Toolbar({ editor }: { editor: Editor }) {
   const on = useEditorState({
@@ -18,22 +21,31 @@ export function Toolbar({ editor }: { editor: Editor }) {
   });
   const chain = () => editor.chain().focus();
   // mousedown would move focus out of the text and drop the selection
-  const button = (label: string, title: string, run: () => void, pressed?: boolean, disabled?: boolean) => (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={run}
-      className={`tool tool-${title.split(" ")[0].toLowerCase()}`}
-    >
-      {label}
-    </button>
+  const button = (
+    label: ReactNode,
+    title: string,
+    shortcut: string,
+    run: () => void,
+    pressed?: boolean,
+    disabled?: boolean,
+  ) => (
+    <WarmTooltip content={title} shortcut={shortcut} side="bottom" surfaceColor="#14172b" inkColor="#ffffff" radius={6}>
+      <button
+        type="button"
+        aria-label={title}
+        aria-pressed={pressed}
+        disabled={disabled}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={run}
+        className="tool"
+      >
+        {label}
+      </button>
+    </WarmTooltip>
   );
 
   return (
+    <WarmTooltipGroup>
     <div className="toolbar" role="toolbar" aria-label="Formatting">
       <select
         aria-label="Text style"
@@ -49,15 +61,16 @@ export function Toolbar({ editor }: { editor: Editor }) {
         <option value={2}>Heading 2</option>
         <option value={3}>Heading 3</option>
       </select>
-      {button("B", "Bold (Ctrl+B)", () => chain().toggleBold().run(), on.bold)}
-      {button("I", "Italic (Ctrl+I)", () => chain().toggleItalic().run(), on.italic)}
-      {button("U", "Underline (Ctrl+U)", () => chain().toggleUnderline().run(), on.underline)}
+      {button(<b>B</b>, "Bold", "Ctrl B", () => chain().toggleBold().run(), on.bold)}
+      {button(<em>I</em>, "Italic", "Ctrl I", () => chain().toggleItalic().run(), on.italic)}
+      {button(<u>U</u>, "Underline", "Ctrl U", () => chain().toggleUnderline().run(), on.underline)}
       <i />
-      {button("• List", "Bulleted list", () => chain().toggleBulletList().run(), on.bullet)}
-      {button("1. List", "Numbered list", () => chain().toggleOrderedList().run(), on.ordered)}
+      {button(<BulletsIcon />, "Bulleted list", "Ctrl Shift 8", () => chain().toggleBulletList().run(), on.bullet)}
+      {button(<NumbersIcon />, "Numbered list", "Ctrl Shift 7", () => chain().toggleOrderedList().run(), on.ordered)}
       <i />
-      {button("Undo", "Undo (Ctrl+Z)", () => chain().undo().run(), undefined, !on.undo)}
-      {button("Redo", "Redo (Ctrl+Y)", () => chain().redo().run(), undefined, !on.redo)}
+      {button(<UndoIcon />, "Undo", "Ctrl Z", () => chain().undo().run(), undefined, !on.undo)}
+      {button(<RedoIcon />, "Redo", "Ctrl Y", () => chain().redo().run(), undefined, !on.redo)}
     </div>
+    </WarmTooltipGroup>
   );
 }

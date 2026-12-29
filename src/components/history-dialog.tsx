@@ -7,6 +7,7 @@ import { api, messageOf } from "@/lib/api";
 import type { Version } from "@/lib/documents";
 import { extensions } from "@/lib/extensions";
 import { Modal } from "./modal";
+import { Avatar } from "./person";
 
 type Props = {
   id: string;
@@ -69,6 +70,7 @@ export function HistoryDialog({ id, onRestored, onClose }: Props) {
             {versions?.map((version) => (
               <li key={version.id}>
                 <button aria-pressed={version === selected} onClick={() => setSelected(version)}>
+                  <Avatar name={version.edited_by_name} size={28} />
                   <strong>{new Date(version.edited_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</strong>
                   <span>{version.edited_by_name}</span>
                 </button>

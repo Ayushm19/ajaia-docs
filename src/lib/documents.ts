@@ -11,7 +11,9 @@ export type DocumentSummary = {
   owner_name: string;
   updated_at: string;
   share_count: number;
+  excerpt: ExcerptLine[];
 };
+export type ExcerptLine = { kind: "heading" | "text" | "bullet" | "number"; text: string };
 export type DocumentDetail = {
   id: string;
   title: string;
@@ -58,9 +60,27 @@ async function access(q: Query, userId: string, id: string, need: Role, lock = f
 
 export const getDocument = (userId: string, id: string) => access(query, userId, id, "viewer");
 
-export const listDocuments = (userId: string) =>
-  query<DocumentSummary>(
+/** The first lines of a document, for its thumbnail. */
+function excerptOf(blocks: JSONContent[], kind: ExcerptLine["kind"] = "text"): ExcerptLine[] {
+  const lines: ExcerptLine[] = [];
+  for (const block of blocks) {
+    if (lines.length >= 9) break;
+    if (block.type === "bulletList") lines.push(...excerptOf(block.content ?? [], "bullet"));
+    else if (block.type === "orderedList") lines.push(...excerptOf(block.content ?? [], "number"));
+    else if (block.content?.some((child) => child.type !== "text" && child.type !== "hardBreak")) {
+      lines.push(...excerptOf(block.content, kind));
+    } else {
+      const text = (block.content ?? []).map((child) => child.text ?? " ").join("").slice(0, 140);
+      if (text.trim()) lines.push({ kind: block.type === "heading" ? "heading" : kind, text });
+    }
+  }
+  return lines.slice(0, 9);
+}
+
+export async function listDocuments(userId: string): Promise<DocumentSummary[]> {
+  const rows = await query<Omit<DocumentSummary, "excerpt"> & { head: JSONContent[] }>(
     `SELECT d.id, d.title, d.updated_at, o.name AS owner_name,
+            jsonb_path_query_array(d.content, '$.content[0 to 8]') AS head,
             CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role,
             (SELECT count(*)::int FROM shares WHERE document_id = d.id) AS share_count
      FROM documents d
@@ -70,6 +90,8 @@ export const listDocuments = (userId: string) =>
      ORDER BY d.updated_at DESC`,
     [userId],
   );
+  return rows.map(({ head, ...row }) => ({ ...row, excerpt: excerptOf(head) }));
+}
 
 export async function createDocument(userId: string, title: unknown = "", content: unknown = EMPTY_DOC) {
   const [doc] = await query<{ id: string }>(
