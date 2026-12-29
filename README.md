@@ -1,68 +1,60 @@
 # Ajaia Docs
 
-A lightweight collaborative document editor: rich text, live editing with other people, file import, sharing with view or edit access, version history, and Markdown export.
+A lightweight collaborative document editor: rich text, live co-editing, file import, sharing, version history and Markdown export.
 
 **Live app:** https://ajaia-docs-ruddy-mu.vercel.app
 
-## Try it in two minutes
+## Test accounts
 
-The login page has one-click buttons for three demo accounts. All use the password `demo-pass-2026`.
+Use the one-click buttons on the login page, or the password `demo-pass-2026`.
 
-| Account | What it shows |
+| Account | Access to "Welcome to Ajaia Docs" |
 |---|---|
-| `alice@demo.test` | Owns "Welcome to Ajaia Docs" and manages who can open it |
-| `bob@demo.test` | Can edit Alice's document, but not share or delete it |
-| `carol@demo.test` | Can only view it |
+| `alice@demo.test` | Owner: edit, share, delete |
+| `bob@demo.test` | Edit only |
+| `carol@demo.test` | View only |
 
-1. Log in as Alice, open the welcome document and press **Share**.
-2. In a private window, log in as Bob and open the document under **Shared with me**. Put the two windows side by side.
-3. Type as Bob. Alice sees the words appear, with Bob's name at his cursor and "Bob is typing" at the top.
-4. Type in both at once. Both texts are kept, and Undo only takes back your own.
-5. Open **History** to preview and restore an earlier version.
+**To see sharing and live editing:** open the document as Alice, then as Bob in a private window (under **Shared with me**). Put the windows side by side and type in both.
 
-You can also create your own account with an email and password, or continue with Google. The demo accounts are shared by everyone, so their documents may have been changed by other visitors.
+You can also sign up with an email and password, or continue with Google. Everyone uses the same demo accounts, so their documents may have been changed by other visitors.
 
-## Run it locally
+## Run locally
 
-Needs Node.js 20.9 or newer. No database, account or key is required.
+Needs Node.js 20.9 or newer. No database, account or key.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The first login takes a few seconds while the local database is created. Data is stored in `.data/`; delete that folder to start again.
+Open http://localhost:3000. The first login takes a few seconds while the local database is created in `.data/`. Delete that folder to start again.
 
-To use a real Postgres database or Google sign-in, copy `.env.example` to `.env.local` and fill it in. Tables and demo data are created on first use.
+To use your own Postgres or Google sign-in, copy `.env.example` to `.env.local` and fill it in.
 
 ```bash
-npm test           # access rules, two people typing at once, history, login, import and export
+npm test
 npm run typecheck
 npm run build
 ```
 
 ## File import
 
-**Import a file** on the home page, or dropping a file anywhere on it, creates a new document you own.
+Press **Import a file** or drop a file on the home page. It becomes a new document you own. Up to 4 MB; other types are refused with a message.
 
 | Type | What is kept |
 |---|---|
-| `.docx` | Headings, bold, italic, underline, lists, links. Images are left out and tables become plain text |
+| `.docx` | Headings, bold, italic, underline, lists, links. Images are dropped and tables become plain text |
 | `.md` | The same, plus quotes and code blocks. Raw HTML is shown as text, never run |
 | `.txt` | Paragraphs and line breaks. Must be UTF-8 |
 
-Files can be up to 4 MB. Other types are refused with a message.
-
 ## Known limits
 
-- Live editing is built for a handful of people in a document, not hundreds.
-- A window that is hidden or minimised stops following and catches up when you return to it.
+- Live editing is built for a handful of people per document, not hundreds.
 - You can only share with someone who already has an account. No invitation emails are sent.
-- Email addresses are not verified and there is no password reset.
-- Google sign-in will not attach to an existing password account with the same email.
+- There is no email verification or password reset.
 
-## Credits
+## More
 
-The folder, access switch, save status and tooltips are [React Bits](https://reactbits.dev) components by David Haz, used under the licence in `src/components/react-bits/LICENSE.md`.
+[ARCHITECTURE.md](ARCHITECTURE.md) · [AI_WORKFLOW.md](AI_WORKFLOW.md) · [SUBMISSION.md](SUBMISSION.md)
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the reasoning and [AI_WORKFLOW.md](AI_WORKFLOW.md) for how AI was used.
+Some interface parts are [React Bits](https://reactbits.dev) components by David Haz, under the licence in `src/components/react-bits/LICENSE.md`.
