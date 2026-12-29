@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "@/lib/api";
 import type { DocumentDetail } from "@/lib/documents";
-import { extensions } from "@/lib/extensions";
+import { extensions, loadContent } from "@/lib/extensions";
 import { HistoryDialog } from "./history-dialog";
 import { BackIcon, ExportIcon, HistoryIcon, ShareIcon } from "./icons";
 import { Avatar } from "./person";
@@ -112,7 +112,7 @@ export function DocumentEditor({ doc }: { doc: DocumentDetail }) {
   }
 
   function show(content: JSONContent, version: number) {
-    editor?.commands.setContent(content, { emitUpdate: false });
+    if (editor) loadContent(editor, content);
     save.version = version;
     save.dirty = false;
     setError("");

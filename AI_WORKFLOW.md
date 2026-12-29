@@ -28,13 +28,14 @@ I had it read the brief and propose a stack and scope before writing any code. T
 - **Code blocks grew.** Every Markdown import added a blank line to code blocks. A round-trip test caught it.
 - **A hold-to-delete button** looked good but ignored a screen reader's click. It was replaced with a normal button in a confirmation dialog.
 - **The redesign's first pass had faults** found by looking at it: a word count stuck at 0, two demo people with the same colour, faint status text, and buttons wrapping on phones.
+- **Hint text sat on top of a real document.** I found this using the live app from two accounts: "Start writing" was still drawn when the only line held a line break. Retesting every editor option after that turned up two more. Undo could erase what another person had just written, and restyling a whole document added blank lines. Both now have tests that fail without the fix.
 - **A type error** in the API client was stopped by the production build.
 
 One suspected bug was not one: a heading came out at the wrong level because the automated test pressed a key faster than a person could. It was traced with logging before deciding, rather than "fixed" on a guess.
 
 ## How it was checked
 
-- 19 automated tests against a real Postgres engine, with no mocked database.
+- 21 automated tests. The ones that need a database use a real Postgres engine, not a mock.
 - Type check and production build before publishing.
 - In a real browser, with Claude Code operating it: formatting, reload, sharing, conflicts, restore, import, delete, leaving mid-save, and screens from 320 to 1440 pixels wide.
 - On the live site: the main flow as all three demo users, and a real Google sign-in.

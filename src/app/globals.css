@@ -264,7 +264,7 @@ small, .empty { color: var(--muted); font-weight: 400; }
 .tiptap blockquote { margin: 0.8em 0 0; padding-left: 1em; border-left: 3px solid var(--mark); }
 .tiptap pre { padding: 14px 16px; border-radius: 6px; background: var(--desk); overflow-x: auto; }
 .tiptap code { font: 0.84em Consolas, ui-monospace, monospace; }
-.tiptap[contenteditable="true"]:has(> p:only-child > br:only-child)::before { content: "Start writing. It saves as you go."; position: absolute; color: var(--muted); pointer-events: none; }
+.tiptap[contenteditable="true"]:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before { content: "Start writing. It saves as you go."; position: absolute; color: var(--muted); pointer-events: none; }
 .loading { min-height: calc(100vh - 220px); margin-top: 100px; padding: 76px 88px; background: var(--sheet); box-shadow: var(--lift); }
 .loading i { display: block; height: 14px; margin-bottom: 18px; border-radius: 4px; background: var(--rule); animation: pulse 1.2s infinite alternate; }
 .loading i:first-of-type { width: 55%; height: 32px; margin-bottom: 30px; }
