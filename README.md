@@ -62,6 +62,6 @@ Files can be up to 4 MB. Other types are refused with a message.
 
 ## Credits
 
-The dotted background, folder, access switch, save status, tooltips and headline animation are [React Bits](https://reactbits.dev) components by David Haz, used under the licence in `src/components/react-bits/LICENSE.md`.
+The login background, folder, access switch, save status, tooltips and headline animation are [React Bits](https://reactbits.dev) components by David Haz, used under the licence in `src/components/react-bits/LICENSE.md`.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the reasoning and [AI_WORKFLOW.md](AI_WORKFLOW.md) for how AI was used.

@@ -13,7 +13,7 @@ I had it read the brief and propose a stack and scope before writing any code. T
 | Stack | Next.js, with Express or FastAPI as alternatives | Next.js |
 | Database | Neon Postgres | Neon Postgres |
 | Login | Three seeded demo users only | **Changed:** real email and password signup plus Google sign-in, with demo users kept for reviewers |
-| Interface | A plain, functional design | **Rejected as too basic.** I asked for a redesign using React Bits, with my earlier projects as a guide to the standard, not the look |
+| Interface | A plain, functional design | **Rejected as too basic.** I asked for a redesign using React Bits, with my earlier projects as a guide to the standard, not the look. I then sent the login page back twice more until it met that standard |
 | Extras | View and edit roles as the one recommended extra | **Expanded:** roles, Markdown export and version history |
 
 ## Where it saved the most time
