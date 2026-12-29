@@ -6,12 +6,12 @@
 |---|---|
 | Live app | https://ajaia-docs-ruddy-mu.vercel.app |
 | Walkthrough video (4:28) | https://www.loom.com/share/7500544d6ec544208c3342c43a343f37, also in `VIDEO_URL.txt` |
-| Source code | `src/`, also at https://github.com/Ayushm19/ajaia-docs |
-| Automated tests | `tests/` |
+| Source code | `ajaia-docs-source.zip` in the Drive folder, also at https://github.com/Ayushm19/ajaia-docs |
+| Automated tests | `tests/` in the source code |
 | Setup and run instructions | `README.md` |
 | Architecture note | `ARCHITECTURE.md` |
 | AI workflow note | `AI_WORKFLOW.md` |
-| Sample file to import | `tests/sample.docx` |
+| Sample file to import | `sample.docx`, or `tests/sample.docx` in the source code |
 
 ## Test accounts
 
