@@ -240,12 +240,14 @@ dialog .rubber-segment__item:focus-visible { outline: 2px solid var(--pen); outl
   .login .brand, .headline, .lede { margin-bottom: -12px; }
   .handover { right: 12px; top: 150px; }
 }
+@media (max-width: 900px) {
+  .topbar .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .topbar .quiet:has(.label) { width: 42px; padding: 0; }
+}
 @media (max-width: 760px) {
   .login { padding: 24px 16px; }
   .login-card section { padding: 22px 18px; }
   .demo-text { padding: 18px 20px; }
-  .topbar .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .topbar .quiet:has(.label) { width: 42px; padding: 0; }
   .topbar .title { order: 9; flex: 1 1 60%; }
   .topbar .save-status { order: 10; }
   .topbar .primary { min-height: 36px; }
