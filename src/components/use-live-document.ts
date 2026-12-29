@@ -129,20 +129,23 @@ export function useLiveDocument(doc: DocumentDetail) {
   function take(asked: number, reply: LiveReply) {
     if (!editor) return;
     // After leaving the page the editor is gone from the screen, but its last edits still need confirming
-    const apply = (tr: Transaction) =>
-      editor.isDestroyed ? editor.view.updateState(editor.state.apply(tr)) : editor.view.dispatch(tr);
-    const tr = follow(editor.state, asked, reply.steps, client);
-    if (tr) apply(tr);
+    const apply = (tr: Transaction) => {
+      if (editor.isDestroyed) editor.view.updateState(editor.state.apply(tr));
+      else editor.view.dispatch(tr);
+      return editor.state;
+    };
+    const before = getVersion(editor.state);
+    follow(editor.state, asked, reply.steps, client, apply);
     if (asked + reply.steps.length < getVersion(editor.state)) return; // a newer reply got here first
 
     live.alone = reply.people.length === 0;
-    if (tr || reply.known !== live.known) apply(placeCarets(editor.state, reply.people));
+    if (getVersion(editor.state) !== before || reply.known !== live.known) apply(placeCarets(editor.state, reply.people));
     if (reply.known === live.known) return;
     live.known = reply.known;
     setPeople(reply.people);
-    const before = live.title;
+    const title = live.title;
     live.title = reply.title;
-    setTitle((shown) => (shown === before ? reply.title : shown)); // not over a title being typed
+    setTitle((shown) => (shown === title ? reply.title : shown)); // not over a title being typed
   }
 
   async function rename() {

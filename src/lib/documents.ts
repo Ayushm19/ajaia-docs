@@ -151,18 +151,20 @@ async function writeSteps(q: Query, userId: string, doc: DocumentDetail, edit: R
     [doc.id, client],
   );
   for (const { client: other, caret } of carets) {
-    const moved = edit.mapping.map(caret, -1);
+    const moved = edit.added.map(caret, -1);
     if (moved !== caret) {
       await q("UPDATE presence SET caret = $3 WHERE document_id = $1 AND client = $2", [doc.id, other, moved]);
     }
   }
 }
 
-/** Saves edits made on top of the document's current version, first keeping a copy if the edits could cost someone work. */
-export async function editDocument(q: Query, userId: string, doc: DocumentDetail, steps: unknown, client: string) {
-  const edit = applySteps(doc.content, steps);
+type Edit = { steps: unknown; client: string; since: unknown[] };
+
+/** Saves edits from an open editor, first keeping a copy if they could cost someone work. */
+export async function editDocument(q: Query, userId: string, doc: DocumentDetail, { steps, client, since }: Edit) {
+  const edit = applySteps(doc.content, steps, since);
   let removed = 0;
-  for (const map of edit.mapping.maps) map.forEach((from, to) => (removed += to - from));
+  for (const map of edit.added.maps) map.forEach((from, to) => (removed += to - from));
   const [{ recent, handover }] = await q<{ recent: boolean; handover: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM document_versions
               WHERE document_id = $1 AND created_at > now() - interval '${SNAPSHOT_EVERY}') AS recent,
@@ -173,6 +175,7 @@ export async function editDocument(q: Query, userId: string, doc: DocumentDetail
   // People typing together take turns many times a minute, so a new author alone is no reason for a copy.
   if (!recent || handover || removed > 40) await snapshot(q, doc);
   await writeSteps(q, userId, doc, edit, client);
+  return edit;
 }
 
 export async function listVersions(userId: string, id: string) {

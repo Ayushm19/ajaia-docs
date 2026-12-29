@@ -31,13 +31,14 @@ I had it read the brief and propose a stack and scope before writing any code. T
 - **The redesign's first pass had faults** found by looking at it: a word count stuck at 0, two demo people with the same colour, faint status text, and buttons wrapping on phones.
 - **Hint text sat on top of a real document.** I found this using the live app from two accounts: "Start writing" was still drawn when the only line held a line break. Retesting every editor option after that turned up two more. Undo could erase what another person had just written, and restyling a whole document added blank lines. Both now have tests.
 - **"Saved" was shown when it was not true.** In the first live editing version, someone who lost access and kept typing still saw "Saved". Rereading the code before testing that case caught it.
+- **Live editing was correct but unfair.** With two people typing non-stop, one person's words could lag by five seconds, because late edits were sent back to be retried. Measuring it on the live site showed this. The server now merges late edits itself.
 - **A type error** in the API client was stopped by the production build.
 
 One suspected bug was not one: a heading came out at the wrong level because the automated test pressed a key faster than a person could. It was traced with logging before deciding, rather than "fixed" on a guess.
 
 ## How it was checked
 
-- 27 automated tests, including two simulated editors typing at the same moment. The ones that need a database use a real Postgres engine, not a mock.
+- 28 automated tests. One has three simulated people making random edits, with replies arriving late or never, and checks that everyone ends with the same document. The ones that need a database use a real Postgres engine, not a mock.
 - Type check and production build before publishing.
 - In a real browser, with Claude Code operating it: formatting, reload, sharing, two people typing side by side, a cut connection, restore, import, delete, leaving mid-save, and screens from 320 to 1440 pixels wide.
 - On the live site: the main flow as all three demo users, and a real Google sign-in.

@@ -1,4 +1,4 @@
-import { access, editDocument, type Role } from "./documents";
+import { access, editDocument } from "./documents";
 import { query, tx, type Query } from "./db";
 import { HttpError } from "./errors";
 
@@ -20,8 +20,8 @@ const CHECK_MS = 150;
  * One request does everything live editing needs: it hands over the caller's edits, says they are here,
  * and returns what others did since `version`.
  *
- * Edits are accepted only on top of the current version. If someone else was first, nothing is saved and the
- * reply carries their edits; the caller's editor moves its own on top of them and sends again.
+ * Edits made on an older version are moved on top of what others did in the meantime. The reply carries it all in
+ * the final order, and the caller's editor repeats the same moves, so everyone ends up with the same text.
  */
 export async function sync(userId: string, id: string, input: Record<string, unknown>): Promise<LiveReply | {}> {
   const { client, version, steps = [], caret = null, known, leave } = input;
@@ -36,28 +36,34 @@ export async function sync(userId: string, id: string, input: Record<string, unk
     throw new HttpError(400, "That edit is not valid.");
   }
 
-  const here = (q: Query, role: Role, current: number, typed: boolean) =>
+  const here = (q: Query, position: unknown, known: boolean, typed: boolean) =>
     q(
       `INSERT INTO presence (document_id, user_id, client, caret, typing_at)
        VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN now() END)
        ON CONFLICT (document_id, user_id, client) DO UPDATE SET seen_at = now(),
          caret = CASE WHEN $6 THEN excluded.caret ELSE presence.caret END,
          typing_at = coalesce(excluded.typing_at, presence.typing_at)`,
-      // a position only means something in the version it was measured in
-      [id, userId, client, role === "viewer" ? null : caret, typed, current === version],
+      [id, userId, client, position, typed, known],
     );
 
   if (steps.length) {
     await tx(async (q) => {
       const doc = await access(q, userId, id, "editor", true);
-      if (doc.version !== version) return;
-      await editDocument(q, userId, doc, steps, client);
-      await here(q, doc.role, version, true);
+      const since = await q<{ step: unknown; mine: boolean }>(
+        `SELECT step, user_id = $3 AND client = $4 AS mine FROM document_steps
+         WHERE document_id = $1 AND version > $2 ORDER BY version`,
+        [id, version, userId, client],
+      );
+      // Too far behind to follow, or these edits were saved before and only the reply was lost: just answer below.
+      if ((version as number) + since.length !== doc.version || since.some(({ mine }) => mine)) return;
+      const edit = await editDocument(q, userId, doc, { steps, client, since: since.map(({ step }) => step) });
+      await here(q, caret === null ? null : edit.moved.map(caret as number, -1), true, true);
       await q("DELETE FROM presence WHERE document_id = $1 AND seen_at < now() - interval '1 minute'", [id]);
     });
   } else {
     const doc = await access(query, userId, id, "viewer");
-    await here(query, doc.role, doc.version, false);
+    // a position only means something in the version it was measured in
+    await here(query, doc.role === "viewer" ? null : caret, doc.version === version, false);
   }
 
   for (const started = Date.now(); ; await new Promise((resolve) => setTimeout(resolve, CHECK_MS))) {

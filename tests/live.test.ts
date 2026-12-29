@@ -1,6 +1,6 @@
 import { getSchema } from "@tiptap/core";
 import { history, undo } from "@tiptap/pm/history";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { collab, getVersion, sendableSteps } from "prosemirror-collab";
 import { beforeEach, expect, test } from "vitest";
 import { signUp } from "@/lib/auth";
@@ -28,10 +28,8 @@ async function open(user: string, id: string) {
     const steps = sendableSteps(state)?.steps.map((step) => step.toJSON());
     return sync(user, id, { client, version: getVersion(state), steps, ...extra }) as Promise<LiveReply>;
   };
-  const take = (asked: number, reply: LiveReply) => {
-    const tr = follow(state, asked, reply.steps, client);
-    if (tr) state = state.apply(tr);
-  };
+  const take = (asked: number, reply: LiveReply) =>
+    follow(state, asked, reply.steps, client, (tr) => (state = state.apply(tr)));
   return {
     client,
     ask,
@@ -40,6 +38,20 @@ async function open(user: string, id: string) {
     undo: () => undo(state, (tr) => (state = state.apply(tr))),
     version: () => getVersion(state),
     text: () => state.doc.textContent,
+    json: () => state.doc.toJSON(),
+    /** Any edit at all: types, deletes, splits a paragraph or makes something bold. */
+    scribble(random: (below: number) => number) {
+      const size = state.doc.content.size;
+      const near = (at: number) => TextSelection.near(state.doc.resolve(at)).from;
+      const [from, to] = [near(random(size)), near(random(size))].sort((a, b) => a - b);
+      const what = random(6);
+      const tr = state.tr;
+      if (what < 3) tr.insertText(String.fromCharCode(97 + random(26)), from);
+      else if (what === 3) tr.delete(from, Math.min(to, from + 8));
+      else if (what === 4) tr.split(from);
+      else tr.addMark(from, to, schema.marks.bold.create());
+      state = state.apply(tr);
+    },
     /** Sends until everything is accepted, then picks up the rest. */
     async settle() {
       do {
@@ -82,18 +94,39 @@ test("two people typing at the same moment both keep every letter", async () => 
   expect(await docs.listVersions(alice, id)).toHaveLength(1);
 });
 
-test("edits on an old version are not saved until they are moved on top of the new one", async () => {
+test("a late edit is moved on top of what others did, in one go", async () => {
   const a = await open(alice, id);
   const b = await open(bob, id);
-  a.type(1, "Alice ");
+  a.type(7, "!");
   b.type(1, "Bob ");
   await b.settle();
-  const reply = await a.ask();
-  expect(reply.steps).toMatchObject([{ mine: false }]);
-  expect((await docs.getDocument(alice, id)).content).toEqual(text("Bob middle"));
+  const reply = await a.ask({ caret: 8 });
+  expect(reply.steps.map((step) => step.mine)).toEqual([false, true]);
+  expect((await docs.getDocument(alice, id)).content).toEqual(text("Bob middle!"));
+  expect((await b.ask()).people[0]).toMatchObject({ name: "Alice", caret: 12 });
   a.take(1, reply);
-  await a.settle();
-  expect((await docs.getDocument(alice, id)).content.content![0].content![0].text).toHaveLength("Alice Bob middle".length);
+  expect(a.text()).toBe("Bob middle!");
+});
+
+test("whatever three people do, in whatever order replies arrive, they end with the same document", async () => {
+  await docs.shareDocument(alice, id, `carol${round}@live.test`, "editor");
+  let seed = 44444;
+  const random = (below: number) => ((seed = (seed * 48271) % 2147483647), seed % below);
+  const everyone = await Promise.all([alice, bob, carol].map((user) => open(user, id)));
+  let late: (() => void)[] = [];
+  for (let i = 0; i < 250; i++) {
+    const person = everyone[random(3)];
+    for (let n = random(4); n > 0; n--) person.scribble(random);
+    const asked = person.version();
+    const reply = await person.ask();
+    if (random(3)) person.take(asked, reply);
+    else if (random(2)) late.push(() => person.take(asked, reply)); // arrives after newer ones; the rest never arrive
+    if (!random(5)) late = (late.forEach((arrive) => arrive()), []);
+  }
+  for (let i = 0; i < 2; i++) for (const person of everyone) await person.settle();
+  const saved = (await docs.getDocument(alice, id)).content;
+  for (const person of everyone) expect(person.json()).toEqual(saved);
+  expect(everyone[0].version()).toBeGreaterThan(200);
 });
 
 test("an edit sent twice because the reply was lost is saved once", async () => {

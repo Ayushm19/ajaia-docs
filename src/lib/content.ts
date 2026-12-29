@@ -23,24 +23,37 @@ export function validateContent(input: unknown): JSONContent {
   }
 }
 
-/** Applies edits sent by an editor. The result passes the same checks as a whole document. */
-export function applySteps(content: JSONContent, input: unknown) {
-  const steps: unknown[] = [];
-  const mapping = new Mapping();
+/**
+ * Applies edits sent by an editor. The result passes the same checks as a whole document.
+ *
+ * `since` holds other people's edits that the sender had not seen yet. The new edits are moved on top of those,
+ * step for step the way the sender's own editor will do it (`rebaseSteps` in prosemirror-collab), so both agree.
+ */
+export function applySteps(content: JSONContent, input: unknown, since: unknown[] = []) {
+  const steps: Step[] = [];
+  const added = new Mapping(); // what these edits do to positions in the current document
+  const moved = new Mapping(); // from the sender's document to the new one
   let node = schema.nodeFromJSON(content);
   try {
-    for (const json of input as unknown[]) {
-      const step = Step.fromJSON(schema, json);
-      const { doc } = step.apply(node);
-      if (!doc) throw new Error("does not fit this document");
+    const sent = (input as unknown[]).map((json) => Step.fromJSON(schema, json));
+    for (const step of [...sent].reverse()) moved.appendMap(step.getMap().invert());
+    for (const json of since) moved.appendMap(Step.fromJSON(schema, json).getMap());
+    sent.forEach((original, i) => {
+      const step = since.length ? original.map(moved.slice(sent.length - i)) : original;
+      const doc = step?.apply(node).doc;
+      if (!step || !doc) {
+        if (since.length) return; // someone deleted the text this edit was about
+        throw new Error("does not fit this document");
+      }
       node = doc;
-      mapping.appendMap(step.getMap());
-      steps.push(step.toJSON());
-    }
+      steps.push(step);
+      added.appendMap(step.getMap());
+      moved.appendMap(step.getMap(), sent.length - i - 1);
+    });
   } catch {
     throw new HttpError(400, "That edit is not valid.");
   }
-  return { content: validateContent(node.toJSON()), steps, mapping };
+  return { content: validateContent(node.toJSON()), steps: steps.map((step) => step.toJSON()), added, moved };
 }
 
 /** The edit that turns one document into another. */
